@@ -82,7 +82,7 @@ class CodeExecutor:
         
         # If no API key, use mock execution
         if not self.api_key:
-            return self._mock_execution(code, stdin, expected_output)
+            return self._mock_execution(code, stdin, expected_output, language_id)
         
         try:
             # Submit code
@@ -150,14 +150,105 @@ class CodeExecutor:
         
         return {'error': 'Timeout waiting for result'}
     
-    def _mock_execution(self, code: str, stdin: str, expected_output: str) -> Dict:
-        """Mock execution when API key is not available"""
-        # Simple mock - just check if code contains expected output
-        passed = expected_output.strip() in code or len(code) > 10
+    def _mock_execution(self, code: str, stdin: str, expected_output: str, language_id: int = 71) -> Dict:
+        """Video execution when API key is not available - uses local python for python code"""
+        
+        # If it's Python, try to run it locally
+        if language_id == 71:  # Python
+            import sys
+            import io
+            import contextlib
+            
+            try:
+                # Create a safe-ish string to execute
+                # We need to handle stdin. Ideally we replace input() calls or mock sys.stdin
+                
+                # Method: Use subprocess so we can pipe stdin
+                import subprocess
+                
+                # Write code to temporary file
+                import tempfile
+                import os
+                
+                with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
+                    f.write(code)
+                    temp_name = f.name
+                
+                try:
+                    process = subprocess.run(
+                        ['python', temp_name],
+                        input=stdin,
+                        capture_output=True,
+                        text=True,
+                        timeout=3 # 3 second timeout
+                    )
+                    
+                    actual_output = process.stdout.strip()
+                    stderr = process.stderr
+                    
+                    # Normalize line endings
+                    actual_output = actual_output.replace('\r\n', '\n').strip()
+                    expected = expected_output.strip().replace('\r\n', '\n')
+                    
+                    passed = actual_output == expected
+                    
+                    return {
+                        'passed': passed,
+                        'actual_output': actual_output,
+                        'expected_output': expected,
+                        'execution_time': '0.1s',
+                        'memory_used': 'Local',
+                        'status': 'Finished',
+                        'stderr': stderr,
+                        'compile_output': None
+                    }
+                    
+                except subprocess.TimeoutExpired:
+                     return {
+                        'passed': False,
+                        'actual_output': '',
+                        'expected_output': expected_output,
+                        'execution_time': '>3s',
+                        'memory_used': 'Local',
+                        'status': 'Time Limit Exceeded',
+                        'stderr': 'Execution timed out',
+                        'compile_output': None
+                    }
+                except Exception as e:
+                    return {
+                        'passed': False,
+                        'actual_output': '',
+                        'expected_output': expected_output,
+                        'execution_time': '0s',
+                        'memory_used': 'Local',
+                        'status': 'Runtime Error',
+                        'stderr': str(e),
+                        'compile_output': None
+                    }
+                finally:
+                    if 'temp_name' in locals() and os.path.exists(temp_name):
+                        os.unlink(temp_name)
+
+            except Exception as e:
+                 return {
+                    'passed': False,
+                    'actual_output': '',
+                    'expected_output': expected_output,
+                    'execution_time': '0s',
+                    'memory_used': 'Local',
+                    'status': 'System Error',
+                    'stderr': str(e),
+                    'compile_output': None
+                }
+
+        # Fallback for other languages (still mock, but stricter)
+        # Only pass if exact match of expected output is in code (very specific debugging hack)
+        # OR if they hardcoded the answer
+        passed = expected_output.strip() in code 
         
         return {
             'passed': passed,
-            'actual_output': '[Mock execution - configure Judge0 API for real execution]',
+            'actual_output': '[Mock] Configure Judge0 for real execution',
             'expected_output': expected_output,
             'execution_time': '0.1s',
             'memory_used': '1024 KB',

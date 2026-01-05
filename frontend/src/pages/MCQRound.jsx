@@ -17,7 +17,7 @@ export default function MCQRound() {
     useEffect(() => {
         const fetchQuestions = async () => {
             try {
-                const res = await getMCQQuestions();
+                const res = await getMCQQuestions(username);
                 // The endpoint returns { questions: [...] }
                 setQuestions(res.data.questions || []);
             } catch (err) {
@@ -27,7 +27,7 @@ export default function MCQRound() {
             }
         };
         fetchQuestions();
-    }, []);
+    }, [username]);
 
     useEffect(() => {
         if (timeLeft <= 0) handleSubmit();
@@ -40,8 +40,18 @@ export default function MCQRound() {
         try {
             const answersObj = {};
             questions.forEach((q, idx) => {
-                answersObj[q.id] = selectedAnswers[idx] || "";
+                // Determine user answer key (Letter or Full string?)
+                // API expects { q_id: "Option Text" } usually, but let's check backend evaluator.
+                // Mistral Evaluator likely expects "Option Text". 
+                // But my frontend sets 'A', 'B', 'C' in selectedAnswers.
+                // I need to map letter back to option text.
+                const letter = selectedAnswers[idx];
+                if (letter) {
+                    const optionIdx = letter.charCodeAt(0) - 65;
+                    answersObj[q.id] = q.options[optionIdx];
+                }
             });
+
             const res = await submitMCQ({ username, answers: answersObj });
             // The backend returns { evaluation: { score_percentage: X }, ... }
             const score = res.data.evaluation?.score_percentage || 0;

@@ -33,7 +33,17 @@ class JSONStorage:
     def get_user(username: str, users_file: str) -> Optional[Dict]:
         """Get user data by username"""
         users = JSONStorage.read_json(users_file)
-        return users.get(username)
+        print(f"DEBUG: Looking for '{username}' in users: {list(users.keys())}")
+        if username in users:
+            return users[username]
+        
+        # Case-insensitive fallback
+        username_lower = username.lower()
+        for stored_user in users:
+            if stored_user.lower() == username_lower:
+                return users[stored_user]
+        
+        return None
     
     @staticmethod
     def save_user(username: str, user_data: Dict, users_file: str) -> bool:

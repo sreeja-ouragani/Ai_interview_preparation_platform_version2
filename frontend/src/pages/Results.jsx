@@ -2,7 +2,24 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { motion } from 'framer-motion';
-import { Award, TrendingUp, BookOpen, AlertCircle, Share2, CheckCircle2, Mic, Sparkles } from 'lucide-react';
+import { Award, TrendingUp, BookOpen, AlertCircle, Share2, CheckCircle2, Mic, Sparkles, Play } from 'lucide-react';
+
+// Helper to render markdown-like text (bolding)
+const MarkdownText = ({ text }) => {
+    if (!text) return null;
+    // Split by bold markers
+    const parts = text.split(/(\*\*.*?\*\*)/g);
+    return (
+        <span>
+            {parts.map((part, i) => {
+                if (part.startsWith('**') && part.endsWith('**')) {
+                    return <strong key={i} className="text-white font-bold">{part.slice(2, -2)}</strong>;
+                }
+                return part;
+            })}
+        </span>
+    );
+};
 
 export default function Results() {
     const navigate = useNavigate();
@@ -103,7 +120,9 @@ export default function Results() {
                 {feedback?.feedback?.summary && (
                     <div className="bg-slate-900/30 border border-slate-800 p-8 rounded-3xl">
                         <h3 className="text-xl font-bold mb-4">Executive Summary</h3>
-                        <p className="text-slate-400 leading-relaxed">{feedback.feedback.summary}</p>
+                        <p className="text-slate-400 leading-relaxed">
+                            <MarkdownText text={feedback.feedback.summary} />
+                        </p>
                     </div>
                 )}
 
@@ -118,7 +137,7 @@ export default function Results() {
                         <div className="space-y-3">
                             {(feedback?.feedback?.strengths || []).map((s, i) => (
                                 <div key={i} className="bg-slate-900/40 border border-slate-800/50 p-4 rounded-xl text-slate-300">
-                                    {s}
+                                    <MarkdownText text={s} />
                                 </div>
                             ))}
                         </div>
@@ -133,14 +152,13 @@ export default function Results() {
                         <div className="space-y-3">
                             {(feedback?.feedback?.weaknesses || []).map((w, i) => (
                                 <div key={i} className="bg-slate-900/40 border border-slate-800/50 p-4 rounded-xl text-slate-300">
-                                    {w}
+                                    <MarkdownText text={w} />
                                 </div>
                             ))}
                         </div>
                     </section>
                 </div>
 
-                {/* Learning Resources */}
                 {feedback?.feedback?.recommendations && (
                     <section className="bg-slate-900/30 border border-slate-800 p-8 rounded-3xl space-y-6">
                         <h3 className="text-2xl font-bold flex items-center gap-3">
@@ -148,7 +166,43 @@ export default function Results() {
                             Personalized Learning Path
                         </h3>
                         <div className="prose prose-invert max-w-none text-slate-400 leading-relaxed">
-                            {feedback.feedback.recommendations}
+                            {Array.isArray(feedback.feedback.recommendations) ? (
+                                <ul className="space-y-4">
+                                    {feedback.feedback.recommendations.map((rec, i) => {
+                                        // Attempt to extract URL
+                                        let text = typeof rec === 'object' ? JSON.stringify(rec) : String(rec);
+                                        const urlRegex = /(https?:\/\/[^\s]+)/g;
+                                        const match = text.match(urlRegex);
+                                        const url = match ? match[0] : null;
+                                        const label = url ? text.replace(url, '').replace(' - ', '').trim() : text;
+
+                                        return (
+                                            <li key={i} className="flex items-start gap-3 bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+                                                <div className="mt-1 w-6 h-6 flex-shrink-0 bg-indigo-500/20 rounded-full flex items-center justify-center text-indigo-400">
+                                                    <Play className="w-3 h-3 fill-current" />
+                                                </div>
+                                                <div>
+                                                    <div className="font-medium text-slate-200">
+                                                        <MarkdownText text={label || "Recommended Resource"} />
+                                                    </div>
+                                                    {url && (
+                                                        <a
+                                                            href={url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="text-indigo-400 text-sm hover:underline mt-1 inline-flex items-center gap-1"
+                                                        >
+                                                            Watch Tutorial <Share2 className="w-3 h-3" />
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            ) : (
+                                <p>{String(feedback.feedback.recommendations)}</p>
+                            )}
                         </div>
 
                         {feedback?.feedback?.action_plan && (
@@ -157,7 +211,18 @@ export default function Results() {
                                     <Sparkles className="w-4 h-4" />
                                     Step-by-Step Action Plan
                                 </h4>
-                                <div className="text-slate-400 whitespace-pre-wrap">{feedback.feedback.action_plan}</div>
+                                <div className="text-slate-400 whitespace-pre-wrap">
+                                    {typeof feedback.feedback.action_plan === 'object'
+                                        ? JSON.stringify(feedback.feedback.action_plan, null, 2)
+                                        : (
+                                            feedback.feedback.action_plan.split('\n').map((line, i) => (
+                                                <div key={i} className="mb-1">
+                                                    <MarkdownText text={line} />
+                                                </div>
+                                            ))
+                                        )
+                                    }
+                                </div>
                             </div>
                         )}
 

@@ -8,34 +8,56 @@ import { Play, Send, Code, Terminal, CheckCircle, AlertCircle, Loader2 } from 'l
 export default function CodingRound() {
     const navigate = useNavigate();
     const username = localStorage.getItem('username');
+    const [problems, setProblems] = useState([]);
+    const [currentProblemIndex, setCurrentProblemIndex] = useState(0);
+    const [scores, setScores] = useState([]);
     const [problem, setProblem] = useState(null);
+
+    const [language, setLanguage] = useState('python');
     const [code, setCode] = useState('');
     const [output, setOutput] = useState('');
     const [running, setRunning] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [results, setResults] = useState(null);
 
+    const languages = [
+        { id: 'python', name: 'Python' },
+        { id: 'java', name: 'Java' },
+        { id: 'cpp', name: 'C++' },
+        { id: 'c', name: 'C' }
+    ];
+
     useEffect(() => {
-        const fetchProblem = async () => {
+        const fetchProblems = async () => {
             try {
                 const res = await getCodingProblem();
                 // The endpoint returns { problems: [...], total: X }
                 if (res.data.problems && res.data.problems.length > 0) {
-                    const p = res.data.problems[0];
+                    // Take top 2 problems
+                    const selectedProblems = res.data.problems.slice(0, 2);
+                    setProblems(selectedProblems);
+                    const p = selectedProblems[0];
                     setProblem(p);
+                    // Only set template if it exists, otherwise default
                     setCode(p.template || '');
                 }
             } catch (err) {
                 console.error("Coding Load Error:", err);
             }
         };
-        fetchProblem();
+        fetchProblems();
     }, []);
 
     const handleRun = async () => {
         setRunning(true);
+        setOutput('Executing...');
+        setResults(null);
         try {
-            const res = await runCode({ code, problem_id: problem.id });
+            const res = await runCode({
+                code,
+                problem_id: problem.id,
+                language
+            });
             // res.data format: { result: { results: [...], passed: X, failed: Y, score: Z }, ... }
             const executionResult = res.data.result;
             if (executionResult.error) {
@@ -58,12 +80,36 @@ export default function CodingRound() {
                 username,
                 code,
                 problem_id: problem.id,
-                language: 'python'
+                language
             });
+
             // The score is inside res.data.result.score
-            const score = res.data.result?.score || 0;
-            localStorage.setItem('coding_score', score);
-            navigate('/voice');
+            const currentScore = res.data.result?.score || 0;
+            const updatedScores = [...scores, currentScore];
+            setScores(updatedScores);
+
+            if (currentProblemIndex < problems.length - 1) {
+                // Move to next problem
+                const nextIndex = currentProblemIndex + 1;
+                setCurrentProblemIndex(nextIndex);
+                const nextProblem = problems[nextIndex];
+
+                setProblem(nextProblem);
+                setCode(nextProblem.template || '');
+                setResults(null);
+                setOutput('');
+
+                // Show a small toast or alert? For now just transition
+                alert(`Problem 1 Submitted! Score: ${currentScore}%\nMoving to Problem 2...`);
+            } else {
+                // Finish Round
+                const totalScore = updatedScores.reduce((a, b) => a + b, 0);
+                const avgScore = Math.round(totalScore / updatedScores.length);
+
+                localStorage.setItem('coding_score', avgScore);
+                alert(`All Problems Submitted!\nFinal Coding Score: ${avgScore}%\nProceeding to Verbal Round...`);
+                navigate('/voice');
+            }
         } catch (err) {
             console.error("Submission Error:", err);
             alert('Submission failed. Check console for details.');
@@ -85,25 +131,45 @@ export default function CodingRound() {
                     <div className="w-8 h-8 bg-indigo-500/10 rounded-lg flex items-center justify-center text-indigo-400">
                         <Code className="w-5 h-5" />
                     </div>
-                    <span className="font-semibold text-lg">Coding Assessment</span>
+                    <span className="font-semibold text-lg">
+                        Coding Assessment {problems.length > 0 && `(Problem ${currentProblemIndex + 1} of ${problems.length})`}
+                    </span>
                 </div>
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={handleRun}
-                        disabled={running || submitting}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-medium transition-all disabled:opacity-50"
-                    >
-                        {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                        Run Code
-                    </button>
-                    <button
-                        onClick={handleSubmit}
-                        disabled={submitting}
-                        className="flex items-center gap-2 px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-bold transition-all disabled:opacity-50"
-                    >
-                        {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                        Submit Solution
-                    </button>
+                <div className="flex items-center gap-4">
+                    {/* Language Selector */}
+                    <div className="relative">
+                        <select
+                            value={language}
+                            onChange={(e) => setLanguage(e.target.value)}
+                            className="appearance-none bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5 pr-8"
+                        >
+                            {languages.map(lang => (
+                                <option key={lang.id} value={lang.id}>{lang.name}</option>
+                            ))}
+                        </select>
+                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
+                            <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={handleRun}
+                            disabled={running || submitting}
+                            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-medium transition-all disabled:opacity-50"
+                        >
+                            {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                            Run Code
+                        </button>
+                        <button
+                            onClick={handleSubmit}
+                            disabled={submitting}
+                            className="flex items-center gap-2 px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-bold transition-all disabled:opacity-50"
+                        >
+                            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                            Submit Solution
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -141,7 +207,7 @@ export default function CodingRound() {
                     <div className="flex-1 min-h-0">
                         <Editor
                             height="100%"
-                            defaultLanguage="python"
+                            language={language}
                             theme="vs-dark"
                             value={code}
                             onChange={setCode}

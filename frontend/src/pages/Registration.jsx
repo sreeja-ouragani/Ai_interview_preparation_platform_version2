@@ -30,10 +30,11 @@ export default function Registration() {
                 const resUpload = await uploadResume(formData.name, file);
                 skills = resUpload.data.skills;
 
-                if (formData.jd) {
-                    const resMatch = await matchJob(formData.name, { job_description: formData.jd });
-                    match = resMatch.data.match_result;
-                }
+                // Always run matching, using provided JD or generating one from Role
+                const targetJd = formData.jd || `Looking for a ${formData.experience} ${formData.role} with standard industry skills and requirements for this level.`;
+
+                const resMatch = await matchJob(formData.name, { job_description: targetJd });
+                match = resMatch.data.match_result;
             }
 
             localStorage.setItem('username', formData.name);
@@ -99,36 +100,65 @@ export default function Registration() {
                             </div>
                         )}
 
-                        {/* Skill Gap Analysis */}
+                        {/* Skill Gap Analysis & ATS Score */}
                         {analysis.match && (
-                            <div className="bg-slate-900/50 border border-slate-800 p-8 rounded-3xl space-y-6">
-                                <div className="flex justify-between items-center">
-                                    <h3 className="text-xl font-bold flex items-center gap-2">
-                                        <Target className="w-6 h-6 text-emerald-400" />
-                                        Role Match
-                                    </h3>
-                                    <span className="text-2xl font-black text-emerald-400">{analysis.match.match_score}%</span>
-                                </div>
-
-                                <div className="space-y-4">
-                                    <div>
-                                        <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Matching Proficiencies</span>
-                                        <div className="flex flex-wrap gap-2 mt-2">
-                                            {analysis.match.matching_skills?.map((s, i) => (
-                                                <span key={i} className="px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-lg text-sm">{s}</span>
-                                            ))}
+                            <div className="space-y-6">
+                                {/* ATS Score Card */}
+                                <div className="bg-slate-900/50 border border-slate-800 p-8 rounded-3xl">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <h3 className="text-xl font-bold flex items-center gap-2">
+                                            <Target className="w-6 h-6 text-emerald-400" />
+                                            ATS Score
+                                        </h3>
+                                        <div className="text-right">
+                                            <span className="text-4xl font-black text-emerald-400 block leading-none">
+                                                {analysis.match.ats_score || analysis.match.match_score}%
+                                            </span>
+                                            <span className="text-xs text-slate-500 font-bold uppercase tracking-wider">Match Rate</span>
                                         </div>
                                     </div>
-                                    {analysis.match.missing_skills?.length > 0 && (
+                                    <div className="w-full bg-slate-800 rounded-full h-2 mb-2">
+                                        <div
+                                            className="bg-emerald-500 h-2 rounded-full transition-all duration-1000"
+                                            style={{ width: `${analysis.match.ats_score || analysis.match.match_score}%` }}
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Skill Gaps */}
+                                <div className="bg-slate-900/50 border border-slate-800 p-8 rounded-3xl space-y-6">
+                                    <h3 className="text-xl font-bold flex items-center gap-2">
+                                        <AlertCircle className="w-6 h-6 text-amber-500" />
+                                        Skill Gap Analysis
+                                    </h3>
+
+                                    <div className="space-y-4">
                                         <div>
-                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest text-amber-500/70">Potential Skill Gaps</span>
+                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Matching Proficiencies</span>
                                             <div className="flex flex-wrap gap-2 mt-2">
-                                                {analysis.match.missing_skills?.map((s, i) => (
-                                                    <span key={i} className="px-3 py-1 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-lg text-sm">{s}</span>
-                                                ))}
+                                                {analysis.match.matching_skills?.length > 0 ? (
+                                                    analysis.match.matching_skills.map((s, i) => (
+                                                        <span key={i} className="px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-lg text-sm">{s}</span>
+                                                    ))
+                                                ) : (
+                                                    <span className="text-slate-500 text-sm italic">No direct matches found yet.</span>
+                                                )}
                                             </div>
                                         </div>
-                                    )}
+
+                                        <div>
+                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest text-amber-500/70">Recommended Skills to Add</span>
+                                            <div className="flex flex-wrap gap-2 mt-2">
+                                                {analysis.match.missing_skills?.length > 0 ? (
+                                                    analysis.match.missing_skills.map((s, i) => (
+                                                        <span key={i} className="px-3 py-1 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-lg text-sm">{s}</span>
+                                                    ))
+                                                ) : (
+                                                    <span className="text-slate-500 text-sm italic">Great job! No critical skills missing.</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         )}

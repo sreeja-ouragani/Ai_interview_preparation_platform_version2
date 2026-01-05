@@ -16,7 +16,7 @@ export const uploadResume = (username, file) => {
         headers: { 'Content-Type': 'multipart/form-data' }
     });
 };
-export const getMCQQuestions = () => api.get('/mcq/questions?difficulty=all&count=10');
+export const getMCQQuestions = (username) => api.get(`/mcq/questions?username=${username}&count=10`);
 export const submitMCQ = (data) => api.post('/mcq/evaluate', data);
 export const getCodingProblem = () => api.get('/coding/problems?difficulty=Easy');
 export const runCode = (data) => api.post('/coding/execute', data);
@@ -26,5 +26,6 @@ export const getInterviewQuestion = (type, data) => api.post(`/interview/${type}
 export const submitVerbalAnswer = (data) => api.post('/interview/hr/answer', data); // Generic analysis
 export const matchJob = (username, data) => api.post(`/resume/match/${username}`, data);
 export const completeInterview = (username, data) => api.post(`/interview/complete/${username}`, data);
+export const getConversationalQuestion = (data) => api.post('/interview/conversation', data);
 
 export default api;

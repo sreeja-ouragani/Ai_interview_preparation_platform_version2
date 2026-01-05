@@ -148,10 +148,12 @@ def submit_hr_answer():
 @interview_bp.route('/complete/<username>', methods=['POST'])
 def complete_interview(username):
     """Complete interview and save results"""
+    print(f"Completing interview for user: {username}")
     user = JSONStorage.get_user(username, Config.USERS_FILE)
     
     if not user:
-        return jsonify({'error': 'User not found'}), 404
+        print(f"User {username} NOT FOUND in storage")
+        return jsonify({'error': f'User {username} not found'}), 404
     
     data = request.json
     interview_data = data.get('interview_data')
@@ -213,11 +215,6 @@ def get_managerial_question():
         'session_id': session_id,
         'tone': tone
     }), 200
-    return jsonify({
-        'question': question,
-        'session_id': session_id,
-        'tone': tone
-    }), 200
 
 @interview_bp.route('/intro', methods=['POST'])
 def process_intro():
@@ -266,4 +263,37 @@ def generate_learning_path(username):
     return jsonify({
         'message': 'Learning path generated',
         'learning_path': learning_path
+    }), 200
+
+@interview_bp.route('/conversation', methods=['POST'])
+def conversation_turn():
+    """Handle a single turn in the conversational interview"""
+    data = request.json
+    username = data.get('username')
+    history = data.get('history', []) # Full chat history
+    count = data.get('count', 0) # Question number
+    
+    print(f"DEBUG: Conversation turn - username: {username}, count: {count}, history length: {len(history)}")
+    
+    user = JSONStorage.get_user(username, Config.USERS_FILE)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    mistral = MistralService()
+    context = {
+        'name': username,
+        'experience_level': user.get('experience_level', 'Mid'),
+        'target_role': user.get('target_role', 'Software Engineer'),
+        'skills': user.get('skills', {}),
+        'resume_text': user.get('resume_text', '')
+    }
+    
+    # Generate next question dynamically
+    next_question = mistral.generate_conversational_question(context, history, count)
+    
+    print(f"DEBUG: Generated question for count {count}: {next_question[:50]}...")
+    
+    return jsonify({
+        'question': next_question,
+        'count': count + 1
     }), 200
